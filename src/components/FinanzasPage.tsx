@@ -4,6 +4,10 @@ import {
   Button,
   Container,
   Grid,
+  IconButton,
+  InputAdornment,
+  Menu,
+  MenuItem,
   Paper,
   Tab,
   Tabs,
@@ -15,7 +19,16 @@ import {
   TableRow,
   TextField,
   Typography,
+  useMediaQuery,
+  useTheme,
 } from '@mui/material';
+import CarpenterIcon from '@mui/icons-material/Carpenter';
+import ChairIcon from '@mui/icons-material/Chair';
+import PersonOutlineIcon from '@mui/icons-material/PersonOutline';
+import GroupsIcon from '@mui/icons-material/Groups';
+import DescriptionIcon from '@mui/icons-material/Description';
+import SearchIcon from '@mui/icons-material/Search';
+import MoreVertIcon from '@mui/icons-material/MoreVert';
 import { Navigate } from 'react-router-dom';
 import { Finanza } from '../models/Interfaces';
 import { FINANZAS_ORG, canAccessFinanzas } from '../constants/finanzasAccess';
@@ -26,6 +39,19 @@ import { DetalleFinanzaModal } from './finanzas/DetalleFinanzaModal';
 import { EditarFinanzaModal } from './finanzas/EditarFinanzaModal';
 import { EmpleadosTable } from './finanzas/empleados/EmpleadosTable';
 import { FinanzasReporteTab } from './finanzas/reporte/FinanzasReporteTab';
+import type { SvgIconComponent } from '@mui/icons-material';
+
+const FINANZAS_TABS: {
+  label: string;
+  icon: SvgIconComponent;
+  idOrg?: number;
+}[] = [
+  { label: 'Carpintería', icon: CarpenterIcon, idOrg: FINANZAS_ORG.CARPINTERIA },
+  { label: 'Studio', icon: ChairIcon, idOrg: FINANZAS_ORG.STUDIO },
+  { label: 'Roger', icon: PersonOutlineIcon, idOrg: FINANZAS_ORG.ROGER },
+  { label: 'Empleados', icon: GroupsIcon },
+  { label: 'Reporte', icon: DescriptionIcon },
+];
 
 interface FinanzaRowProps {
   finanza: Finanza;
@@ -58,6 +84,136 @@ const FinanzaRow = memo(({ finanza, onEdit, onViewDetail, onFinalize }: FinanzaR
 
 FinanzaRow.displayName = 'FinanzaRow';
 
+interface FinanzaMobileCardProps {
+  finanza: Finanza;
+  onEdit: (finanza: Finanza) => void;
+  onViewDetail: (finanza: Finanza) => void;
+  onFinalize: (finanza: Finanza) => void;
+}
+
+const FinanzaMobileCard = memo(({
+  finanza,
+  onEdit,
+  onViewDetail,
+  onFinalize,
+}: FinanzaMobileCardProps) => {
+  const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
+
+  const handleCloseMenu = useCallback(() => {
+    setMenuAnchor(null);
+  }, []);
+
+  return (
+    <Paper
+      variant="outlined"
+      sx={{
+        px: 2,
+        py: 1.5,
+        mb: 1.5,
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        borderRadius: 2,
+      }}
+    >
+      <Typography fontWeight={600} sx={{ pr: 1 }}>
+        {finanza.name}
+      </Typography>
+      <IconButton
+        aria-label={`Acciones para ${finanza.name}`}
+        onClick={(event) => setMenuAnchor(event.currentTarget)}
+      >
+        <MoreVertIcon />
+      </IconButton>
+      <Menu
+        anchorEl={menuAnchor}
+        open={Boolean(menuAnchor)}
+        onClose={handleCloseMenu}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+        transformOrigin={{ vertical: 'top', horizontal: 'right' }}
+      >
+        <MenuItem
+          onClick={() => {
+            handleCloseMenu();
+            onEdit(finanza);
+          }}
+        >
+          Editar
+        </MenuItem>
+        <MenuItem
+          onClick={() => {
+            handleCloseMenu();
+            onViewDetail(finanza);
+          }}
+        >
+          Detalle
+        </MenuItem>
+        {!finanza.finishedAt && (
+          <MenuItem
+            onClick={() => {
+              handleCloseMenu();
+              onFinalize(finanza);
+            }}
+          >
+            Finalizar proyecto
+          </MenuItem>
+        )}
+      </Menu>
+    </Paper>
+  );
+});
+
+FinanzaMobileCard.displayName = 'FinanzaMobileCard';
+
+interface FinanzasNavGridProps {
+  tab: number;
+  onTabChange: (index: number) => void;
+}
+
+const FinanzasNavGrid = ({ tab, onTabChange }: FinanzasNavGridProps) => (
+  <Grid container spacing={2} sx={{ mb: 3 }}>
+    {FINANZAS_TABS.map((item, index) => {
+      const Icon = item.icon;
+      const isActive = tab === index;
+
+      return (
+        <Grid key={item.label} size={{ xs: 6 }}>
+          <Box
+            component="button"
+            type="button"
+            onClick={() => onTabChange(index)}
+            sx={{
+              width: '100%',
+              aspectRatio: '1',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 1.5,
+              p: 2,
+              border: isActive ? 'none' : '1px solid',
+              borderColor: 'divider',
+              borderRadius: 2,
+              bgcolor: isActive ? 'primary.main' : 'background.paper',
+              color: isActive ? 'primary.contrastText' : 'text.primary',
+              cursor: 'pointer',
+              transition: 'background-color 0.2s ease',
+              '&:hover': {
+                bgcolor: isActive ? 'primary.dark' : 'grey.50',
+              },
+            }}
+          >
+            <Icon sx={{ fontSize: 40 }} />
+            <Typography variant="body2" fontWeight={600}>
+              {item.label}
+            </Typography>
+          </Box>
+        </Grid>
+      );
+    })}
+  </Grid>
+);
+
 const isFinanzaInDateRange = (
   createdAt: string,
   startDate: string,
@@ -88,6 +244,8 @@ interface FinanzasTableProps {
 }
 
 const FinanzasTable: React.FC<FinanzasTableProps> = ({ idOrg, title }) => {
+  const theme = useTheme();
+  const isMobile = useMediaQuery(theme.breakpoints.down('md'));
   const [finanzas, setFinanzas] = useState<Finanza[]>([]);
   const [createOpen, setCreateOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
@@ -167,14 +325,34 @@ const FinanzasTable: React.FC<FinanzasTableProps> = ({ idOrg, title }) => {
     [filteredFinanzas, handleOpenEdit, handleViewDetail, handleFinalize]
   );
 
+  const mobileCards = useMemo(
+    () =>
+      filteredFinanzas.map((finanza) => (
+        <FinanzaMobileCard
+          key={finanza.id}
+          finanza={finanza}
+          onEdit={handleOpenEdit}
+          onViewDetail={handleViewDetail}
+          onFinalize={handleFinalize}
+        />
+      )),
+    [filteredFinanzas, handleOpenEdit, handleViewDetail, handleFinalize]
+  );
+
   const hasFilters = Boolean(nameSearch.trim() || startDate || endDate);
   const emptyMessage = hasFilters ? 'No se encontraron resultados' : 'No hay registros';
 
   return (
     <Box>
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
-        <Typography variant="h5">{title}</Typography>
-        <Button variant="contained" onClick={() => setCreateOpen(true)}>
+        <Typography variant={isMobile ? 'h6' : 'h5'} fontWeight={700}>
+          {title}
+        </Typography>
+        <Button
+          variant="contained"
+          onClick={() => setCreateOpen(true)}
+          sx={{ borderRadius: 3, px: 3 }}
+        >
           Crear
         </Button>
       </Box>
@@ -186,6 +364,13 @@ const FinanzasTable: React.FC<FinanzasTableProps> = ({ idOrg, title }) => {
             label="Buscar por nombre"
             value={nameSearch}
             onChange={(e) => setNameSearch(e.target.value)}
+            InputProps={{
+              startAdornment: (
+                <InputAdornment position="start">
+                  <SearchIcon color="action" />
+                </InputAdornment>
+              ),
+            }}
           />
         </Grid>
         <Grid size={{ xs: 12, sm: 6, md: 4 }}>
@@ -211,35 +396,49 @@ const FinanzasTable: React.FC<FinanzasTableProps> = ({ idOrg, title }) => {
       </Grid>
 
       <Box sx={{ display: 'flex', justifyContent: 'flex-end', mb: 2 }}>
-        <Button onClick={handleClearFilters} disabled={!hasFilters}>
+        <Button
+          onClick={handleClearFilters}
+          disabled={!hasFilters}
+          sx={{ color: 'text.secondary' }}
+        >
           Limpiar filtros
         </Button>
       </Box>
 
-      <TableContainer component={Paper}>
-        <Table>
-          <TableHead>
-            <TableRow>
-              <TableCell>Nombre</TableCell>
-              <TableCell>A cuenta</TableCell>
-              <TableCell>Costo final</TableCell>
-              <TableCell>Saldo</TableCell>
-              <TableCell>Gasto total</TableCell>
-              <TableCell>Ganancia</TableCell>
-              <TableCell>Acciones</TableCell>
-            </TableRow>
-          </TableHead>
-          <TableBody>
-            {tableRows.length ? tableRows : (
+      {isMobile ? (
+        <Box>
+          {mobileCards.length ? mobileCards : (
+            <Typography align="center" color="text.secondary" sx={{ py: 4 }}>
+              {emptyMessage}
+            </Typography>
+          )}
+        </Box>
+      ) : (
+        <TableContainer component={Paper}>
+          <Table>
+            <TableHead>
               <TableRow>
-                <TableCell colSpan={7} align="center">
-                  {emptyMessage}
-                </TableCell>
+                <TableCell>Nombre</TableCell>
+                <TableCell>A cuenta</TableCell>
+                <TableCell>Costo final</TableCell>
+                <TableCell>Saldo</TableCell>
+                <TableCell>Gasto total</TableCell>
+                <TableCell>Ganancia</TableCell>
+                <TableCell>Acciones</TableCell>
               </TableRow>
-            )}
-          </TableBody>
-        </Table>
-      </TableContainer>
+            </TableHead>
+            <TableBody>
+              {tableRows.length ? tableRows : (
+                <TableRow>
+                  <TableCell colSpan={7} align="center">
+                    {emptyMessage}
+                  </TableCell>
+                </TableRow>
+              )}
+            </TableBody>
+          </Table>
+        </TableContainer>
+      )}
 
       <CrearFinanzaModal
         open={createOpen}
@@ -273,33 +472,40 @@ const FinanzasTable: React.FC<FinanzasTableProps> = ({ idOrg, title }) => {
 
 export const FinanzasPage: React.FC = () => {
   const userEmail = useAuthStore((state) => state.userEmail);
+  const theme = useTheme();
+  const isMobile = useMediaQuery(theme.breakpoints.down('md'));
   const [tab, setTab] = useState(0);
 
   if (!canAccessFinanzas(userEmail)) {
     return <Navigate to="/material" replace />;
   }
 
+  const selectedTab = FINANZAS_TABS[tab];
+
   return (
-    <Container sx={{ py: 4 }}>
-      <Typography variant="h4" gutterBottom>
+    <Container
+      disableGutters={isMobile}
+      sx={{ py: { xs: 2, md: 4 }, px: { xs: 0, md: 3 } }}
+    >
+      <Typography variant="h4" fontWeight={700} gutterBottom sx={{ px: { xs: 0, md: 0 } }}>
         Finanzas
       </Typography>
 
-      <Tabs value={tab} onChange={(_, value) => setTab(value)} sx={{ mb: 3 }}>
-        <Tab label="Carpintería" />
-        <Tab label="Studio" />
-        <Tab label="Empleados" />
-        <Tab label="Reporte" />
-      </Tabs>
+      {isMobile ? (
+        <FinanzasNavGrid tab={tab} onTabChange={setTab} />
+      ) : (
+        <Tabs value={tab} onChange={(_, value) => setTab(value)} sx={{ mb: 3 }}>
+          {FINANZAS_TABS.map((item) => (
+            <Tab key={item.label} label={item.label} />
+          ))}
+        </Tabs>
+      )}
 
-      {tab === 0 && (
-        <FinanzasTable idOrg={FINANZAS_ORG.CARPINTERIA} title="Carpintería" />
+      {selectedTab.idOrg != null && (
+        <FinanzasTable idOrg={selectedTab.idOrg} title={selectedTab.label} />
       )}
-      {tab === 1 && (
-        <FinanzasTable idOrg={FINANZAS_ORG.STUDIO} title="Studio" />
-      )}
-      {tab === 2 && <EmpleadosTable />}
-      {tab === 3 && <FinanzasReporteTab />}
+      {tab === 3 && <EmpleadosTable />}
+      {tab === 4 && <FinanzasReporteTab />}
     </Container>
   );
 };
