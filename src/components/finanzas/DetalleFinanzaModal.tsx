@@ -14,6 +14,7 @@ import {
   finanzaModalActionsSx,
   finanzaModalCloseButtonSx,
   finanzaModalContentSx,
+  finanzaModalPrimaryButtonSx,
   finanzaModalTitleSx,
 } from './finanzaModalStyles';
 import { finanzaToForm } from './finanzaFormUtils';
@@ -56,7 +57,14 @@ export const DetalleFinanzaModal: React.FC<DetalleFinanzaModalProps> = ({
         )}
       </DialogContent>
       <DialogActions sx={finanzaModalActionsSx}>
-        <Button onClick={onClose}>Cerrar</Button>
+        <Button
+          onClick={onClose}
+          variant="contained"
+          fullWidth
+          sx={finanzaModalPrimaryButtonSx}
+        >
+          Cerrar
+        </Button>
       </DialogActions>
     </Dialog>
   );

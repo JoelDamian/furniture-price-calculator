@@ -4,7 +4,6 @@ import {
   calcGanancia,
   calcGastoTotal,
   calcSaldo,
-  emptyLineItem,
   formatDecimal,
   parseDecimal,
 } from '../../utils/finanzasCalculations';
@@ -23,8 +22,8 @@ export const createEmptyForm = (idOrg: number): FinanzaFormData => ({
   idOrg,
   onAccount: '',
   discount: '',
-  sellItems: [emptyLineItem()],
-  expenseItems: [emptyLineItem()],
+  sellItems: [],
+  expenseItems: [],
 });
 
 export const finanzaToForm = (finanza: Finanza): FinanzaFormData => ({
@@ -38,14 +37,14 @@ export const finanzaToForm = (finanza: Finanza): FinanzaFormData => ({
         cost: formatDecimal(item.cost),
         cantidad: formatDecimal(item.cantidad || '1'),
       }))
-    : [emptyLineItem()],
+    : [],
   expenseItems: finanza.expenseItems.length
     ? finanza.expenseItems.map((item) => ({
         name: item.name,
         cost: formatDecimal(item.cost),
         cantidad: formatDecimal(item.cantidad || '1'),
       }))
-    : [emptyLineItem()],
+    : [],
 });
 
 export interface FinanzaDates {
@@ -70,12 +69,15 @@ export const buildFinanzaPayload = (
   form: FinanzaFormData,
   dates: FinanzaDates
 ): Omit<Finanza, 'id'> => {
-  const sellItems = form.sellItems.map(({ name, cost, cantidad }) => ({
+  const filterValidItems = (items: FinanzaLineItem[]) =>
+    items.filter((item) => item.name.trim() || parseDecimal(item.cost) > 0);
+
+  const sellItems = filterValidItems(form.sellItems).map(({ name, cost, cantidad }) => ({
     name,
     cost: cost || '0',
     cantidad: cantidad || '1',
   }));
-  const expenseItems = form.expenseItems.map(({ name, cost, cantidad }) => ({
+  const expenseItems = filterValidItems(form.expenseItems).map(({ name, cost, cantidad }) => ({
     name,
     cost: cost || '0',
     cantidad: cantidad || '1',

@@ -13,8 +13,10 @@ import { saveFinanza } from '../../services/finanzasService';
 import { FinanzaFormFields } from './FinanzaFormFields';
 import {
   finanzaModalActionsSx,
+  finanzaModalCancelButtonSx,
   finanzaModalCloseButtonSx,
   finanzaModalContentSx,
+  finanzaModalPrimaryButtonSx,
   finanzaModalTitleSx,
 } from './finanzaModalStyles';
 import { buildFinanzaPayload, createEmptyForm, FinanzaFormData } from './finanzaFormUtils';
@@ -69,8 +71,15 @@ export const CrearFinanzaModal: React.FC<CrearFinanzaModalProps> = ({
         <FinanzaFormFields form={form} onChange={setForm} />
       </DialogContent>
       <DialogActions sx={finanzaModalActionsSx}>
-        <Button onClick={onClose}>Cancelar</Button>
-        <Button variant="contained" onClick={handleCreate} disabled={!form.name.trim()}>
+        <Button onClick={onClose} variant="outlined" sx={finanzaModalCancelButtonSx}>
+          Cancelar
+        </Button>
+        <Button
+          variant="contained"
+          onClick={handleCreate}
+          disabled={!form.name.trim()}
+          sx={finanzaModalPrimaryButtonSx}
+        >
           Guardar
         </Button>
       </DialogActions>

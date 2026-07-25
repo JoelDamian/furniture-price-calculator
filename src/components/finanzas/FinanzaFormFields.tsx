@@ -1,7 +1,8 @@
-import React, { useCallback, useMemo } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import {
   Box,
   Button,
+  Collapse,
   Grid,
   IconButton,
   TextField,
@@ -9,6 +10,12 @@ import {
 } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import DeleteIcon from '@mui/icons-material/Delete';
+import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
+import ExpandLessIcon from '@mui/icons-material/ExpandLess';
+import ShoppingBagOutlinedIcon from '@mui/icons-material/ShoppingBagOutlined';
+import ReceiptLongOutlinedIcon from '@mui/icons-material/ReceiptLongOutlined';
+import SummarizeOutlinedIcon from '@mui/icons-material/SummarizeOutlined';
+import RemoveIcon from '@mui/icons-material/Remove';
 import { FinanzaLineItem } from '../../models/Interfaces';
 import {
   calcCostoFinal,
@@ -16,10 +23,25 @@ import {
   calcGastoTotal,
   calcSaldo,
   emptyLineItem,
+  getLineItemTotal,
   isValidDecimalInput,
   parseDecimal,
+  sumLineItems,
 } from '../../utils/finanzasCalculations';
 import { FinanzaFormData, formatFinanzaDate } from './finanzaFormUtils';
+import { FinanzaLineItemSheet } from './FinanzaLineItemSheet';
+import {
+  FINANZA_FORM_COLORS,
+  finanzaAddItemButtonSx,
+  finanzaFormFieldSx,
+  finanzaIndexBadgeSx,
+  finanzaItemCardSx,
+  finanzaSectionAddLinkSx,
+  finanzaSectionCardSx,
+  finanzaSummaryCardSx,
+  finanzaQuantityStepperSx,
+  formatFinanzaCurrency,
+} from './finanzaFormStyles';
 
 interface DecimalTextFieldProps {
   label: string;
@@ -47,6 +69,7 @@ export const DecimalTextField: React.FC<DecimalTextFieldProps> = ({
     helperText={helperText}
     InputProps={{ readOnly }}
     inputProps={{ inputMode: 'decimal' }}
+    sx={finanzaFormFieldSx}
   />
 );
 
@@ -58,6 +81,42 @@ interface FinanzaFormFieldsProps {
   finishedAt?: string | null;
 }
 
+type ItemsListKey = 'sellItems' | 'expenseItems';
+
+interface ItemsSectionConfig {
+  listKey: ItemsListKey;
+  title: string;
+  sheetTitle: string;
+  icon: React.ReactNode;
+  sectionBg: string;
+  accentColor: string;
+}
+
+const ITEMS_SECTIONS: ItemsSectionConfig[] = [
+  {
+    listKey: 'sellItems',
+    title: 'Items de venta',
+    sheetTitle: 'Agregar item de venta',
+    icon: <ShoppingBagOutlinedIcon />,
+    sectionBg: FINANZA_FORM_COLORS.sellSectionBg,
+    accentColor: 'primary.main',
+  },
+  {
+    listKey: 'expenseItems',
+    title: 'Items de gasto',
+    sheetTitle: 'Agregar item de gasto',
+    icon: <ReceiptLongOutlinedIcon />,
+    sectionBg: FINANZA_FORM_COLORS.expenseSectionBg,
+    accentColor: FINANZA_FORM_COLORS.expenseAccent,
+  },
+];
+
+interface LineItemSheetState {
+  listKey: ItemsListKey;
+  title: string;
+  item: FinanzaLineItem;
+}
+
 export const FinanzaFormFields: React.FC<FinanzaFormFieldsProps> = ({
   form,
   onChange,
@@ -65,10 +124,14 @@ export const FinanzaFormFields: React.FC<FinanzaFormFieldsProps> = ({
   createdAt,
   finishedAt,
 }) => {
+  const [expandedKey, setExpandedKey] = useState<string | null>(null);
+  const [sheetState, setSheetState] = useState<LineItemSheetState | null>(null);
+
   const costoFinal = useMemo(
     () => calcCostoFinal(form.sellItems, parseDecimal(form.discount)),
     [form.sellItems, form.discount]
   );
+  const totalVenta = useMemo(() => sumLineItems(form.sellItems), [form.sellItems]);
   const saldo = useMemo(
     () => calcSaldo(costoFinal, parseDecimal(form.onAccount)),
     [costoFinal, form.onAccount]
@@ -102,7 +165,7 @@ export const FinanzaFormFields: React.FC<FinanzaFormFieldsProps> = ({
 
   const updateLineItem = useCallback(
     (
-      listKey: 'sellItems' | 'expenseItems',
+      listKey: ItemsListKey,
       index: number,
       field: keyof FinanzaLineItem,
       value: string
@@ -119,81 +182,258 @@ export const FinanzaFormFields: React.FC<FinanzaFormFieldsProps> = ({
     [form, onChange]
   );
 
-  const addLineItem = useCallback(
-    (listKey: 'sellItems' | 'expenseItems') => {
-      onChange({ ...form, [listKey]: [...form[listKey], emptyLineItem()] });
+  const saveLineItem = useCallback(
+    (listKey: ItemsListKey, index: number | null, item: FinanzaLineItem) => {
+      const items = [...form[listKey]];
+      if (index == null) {
+        items.push(item);
+      } else {
+        items[index] = item;
+      }
+      onChange({ ...form, [listKey]: items });
     },
     [form, onChange]
   );
 
   const removeLineItem = useCallback(
-    (listKey: 'sellItems' | 'expenseItems', index: number) => {
+    (listKey: ItemsListKey, index: number) => {
       const items = form[listKey].filter((_, i) => i !== index);
-      onChange({ ...form, [listKey]: items.length ? items : [emptyLineItem()] });
+      onChange({ ...form, [listKey]: items });
+      setExpandedKey(null);
     },
     [form, onChange]
   );
 
-  const renderItemsSection = (title: string, listKey: 'sellItems' | 'expenseItems') => (
-    <Box sx={{ mb: 4 }}>
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 2 }}>
-        <Typography variant="h6">{title}</Typography>
+  const adjustItemQuantity = useCallback(
+    (listKey: ItemsListKey, index: number, delta: number) => {
+      const current = parseDecimal(form[listKey][index].cantidad);
+      const next = Math.max(0, current + delta);
+      updateLineItem(listKey, index, 'cantidad', String(next));
+    },
+    [form, updateLineItem]
+  );
+
+  const openAddSheet = useCallback((config: ItemsSectionConfig) => {
+    setSheetState({
+      listKey: config.listKey,
+      title: config.sheetTitle,
+      item: emptyLineItem(),
+    });
+  }, []);
+
+  const toggleExpanded = useCallback((listKey: ItemsListKey, index: number) => {
+    const key = `${listKey}-${index}`;
+    setExpandedKey((prev) => (prev === key ? null : key));
+  }, []);
+
+  const renderItemsSection = (config: ItemsSectionConfig) => {
+    const { listKey, title, icon, sectionBg, accentColor } = config;
+    const items = form[listKey];
+    const resolvedAccent =
+      accentColor === 'primary.main' ? undefined : accentColor;
+
+    return (
+      <Box key={listKey} sx={finanzaSectionCardSx(sectionBg)}>
+        <Box
+          sx={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            mb: 2,
+          }}
+        >
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+            <Box
+              sx={{
+                width: 36,
+                height: 36,
+                borderRadius: '50%',
+                bgcolor: 'background.paper',
+                color: resolvedAccent ?? 'primary.main',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              {icon}
+            </Box>
+            <Typography variant="h6" fontWeight={700}>
+              {title}
+            </Typography>
+          </Box>
+          {!readOnly && (
+            <Button
+              onClick={() => openAddSheet(config)}
+              sx={finanzaSectionAddLinkSx(resolvedAccent ?? 'primary.main')}
+            >
+              + Agregar
+            </Button>
+          )}
+        </Box>
+
+        {items.length === 0 && (
+          <Typography color="text.secondary" sx={{ py: 1 }}>
+            No hay items registrados
+          </Typography>
+        )}
+
+        {items.map((item, index) => {
+          const itemKey = `${listKey}-${index}`;
+          const isExpanded = expandedKey === itemKey;
+          const itemTotal = getLineItemTotal(item);
+          const badgeColor = resolvedAccent ?? 'primary.main';
+
+          return (
+            <Box key={itemKey} sx={finanzaItemCardSx}>
+              <Box
+                sx={{
+                  display: 'flex',
+                  alignItems: 'flex-start',
+                  gap: 1.5,
+                }}
+              >
+                <Box sx={finanzaIndexBadgeSx(badgeColor)}>{index + 1}</Box>
+
+                <Box sx={{ flex: 1, minWidth: 0 }}>
+                  <Box
+                    sx={{
+                      display: 'flex',
+                      alignItems: 'flex-start',
+                      justifyContent: 'space-between',
+                      gap: 1,
+                    }}
+                  >
+                    <Box sx={{ minWidth: 0 }}>
+                      <Typography fontWeight={700} noWrap>
+                        {item.name || 'Sin nombre'}
+                      </Typography>
+                      <Typography variant="body2" color="text.secondary">
+                        Cantidad: {item.cantidad || '1'}
+                      </Typography>
+                    </Box>
+
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, flexShrink: 0 }}>
+                      <Typography fontWeight={700} sx={{ mr: 0.5 }}>
+                        {formatFinanzaCurrency(itemTotal)}
+                      </Typography>
+                      {!readOnly && (
+                        <>
+                          <IconButton
+                            size="small"
+                            aria-label={`Editar ${item.name || 'item'}`}
+                            onClick={() => toggleExpanded(listKey, index)}
+                          >
+                            {isExpanded ? <ExpandLessIcon /> : <EditOutlinedIcon fontSize="small" />}
+                          </IconButton>
+                          <IconButton
+                            size="small"
+                            color="error"
+                            aria-label={`Eliminar ${item.name || 'item'}`}
+                            onClick={() => removeLineItem(listKey, index)}
+                          >
+                            <DeleteIcon fontSize="small" />
+                          </IconButton>
+                        </>
+                      )}
+                    </Box>
+                  </Box>
+
+                  {!readOnly && (
+                    <Collapse in={isExpanded}>
+                      <Box sx={{ mt: 2 }}>
+                        <Grid container spacing={1.5} alignItems="center">
+                          <Grid size={{ xs: 12, sm: 3 }}>
+                            <Typography variant="body2" color="text.secondary" sx={{ mb: 0.75 }}>
+                              Cantidad
+                            </Typography>
+                            <Box sx={finanzaQuantityStepperSx}>
+                              <IconButton
+                                size="small"
+                                onClick={() => adjustItemQuantity(listKey, index, -1)}
+                                aria-label="Disminuir cantidad"
+                              >
+                                <RemoveIcon fontSize="small" />
+                              </IconButton>
+                              <Typography sx={{ flex: 1, textAlign: 'center', fontWeight: 600 }}>
+                                {item.cantidad || '1'}
+                              </Typography>
+                              <IconButton
+                                size="small"
+                                onClick={() => adjustItemQuantity(listKey, index, 1)}
+                                aria-label="Aumentar cantidad"
+                              >
+                                <AddIcon fontSize="small" />
+                              </IconButton>
+                            </Box>
+                          </Grid>
+                          <Grid size={{ xs: 12, sm: 4 }}>
+                            <TextField
+                              fullWidth
+                              label="Nombre"
+                              value={item.name}
+                              onChange={(e) =>
+                                updateLineItem(listKey, index, 'name', e.target.value)
+                              }
+                              sx={finanzaFormFieldSx}
+                            />
+                          </Grid>
+                          <Grid size={{ xs: 12, sm: 3 }}>
+                            <DecimalTextField
+                              label="Costo"
+                              value={item.cost}
+                              onChange={(value) =>
+                                updateLineItem(listKey, index, 'cost', value)
+                              }
+                            />
+                          </Grid>
+                          <Grid
+                            size={{ xs: 12, sm: 2 }}
+                            sx={{ display: 'flex', justifyContent: { xs: 'flex-end', sm: 'center' } }}
+                          >
+                            <IconButton
+                              color="error"
+                              onClick={() => removeLineItem(listKey, index)}
+                              aria-label="Eliminar item"
+                            >
+                              <DeleteIcon />
+                            </IconButton>
+                          </Grid>
+                        </Grid>
+                      </Box>
+                    </Collapse>
+                  )}
+                </Box>
+              </Box>
+            </Box>
+          );
+        })}
+
         {!readOnly && (
-          <Button size="small" startIcon={<AddIcon />} onClick={() => addLineItem(listKey)}>
-            Agregar
+          <Button
+            fullWidth
+            variant="outlined"
+            startIcon={<AddIcon />}
+            onClick={() => openAddSheet(config)}
+            sx={finanzaAddItemButtonSx(resolvedAccent ?? 'primary.main')}
+          >
+            Agregar otro item
           </Button>
         )}
       </Box>
-      {form[listKey].map((item, index) => (
-        <Grid container spacing={3} key={`${listKey}-${index}`} sx={{ mb: 2 }} alignItems="center">
-          <Grid item xs={2} sm={2}>
-            <DecimalTextField
-              label="Cantidad"
-              value={item.cantidad}
-              onChange={(value) => updateLineItem(listKey, index, 'cantidad', value)}
-              readOnly={readOnly}
-            />
-          </Grid>
-          <Grid item xs={4} sm={4}>
-            <TextField
-              fullWidth
-              label="Nombre"
-              value={item.name}
-              onChange={(e) => updateLineItem(listKey, index, 'name', e.target.value)}
-              InputProps={{ readOnly }}
-            />
-          </Grid>
-          <Grid item xs={4} sm={4}>
-            <DecimalTextField
-              label="Costo"
-              value={item.cost}
-              onChange={(value) => updateLineItem(listKey, index, 'cost', value)}
-              readOnly={readOnly}
-            />
-          </Grid>
-          {!readOnly && (
-            <Grid item xs={2} sm={2} sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <IconButton color="error" onClick={() => removeLineItem(listKey, index)}>
-                <DeleteIcon />
-              </IconButton>
-            </Grid>
-          )}
-        </Grid>
-      ))}
-    </Box>
-  );
+    );
+  };
 
   return (
     <Box sx={{ pt: 1 }}>
       {(createdAt !== undefined || finishedAt !== undefined) && (
-        <Grid container spacing={3} sx={{ mb: 3 }}>
-          <Grid item xs={12} sm={6}>
+        <Grid container spacing={2} sx={{ mb: 3 }}>
+          <Grid size={{ xs: 12, sm: 6 }}>
             <Typography variant="body2" color="text.secondary" gutterBottom>
               Fecha de inicio
             </Typography>
             <Typography variant="body1">{formatFinanzaDate(createdAt)}</Typography>
           </Grid>
-          <Grid item xs={12} sm={6}>
+          <Grid size={{ xs: 12, sm: 6 }}>
             <Typography variant="body2" color="text.secondary" gutterBottom>
               Fecha de finalización
             </Typography>
@@ -204,17 +444,18 @@ export const FinanzaFormFields: React.FC<FinanzaFormFieldsProps> = ({
         </Grid>
       )}
 
-      <Grid container spacing={3} sx={{ mb: 4 }}>
-        <Grid item xs={12} sm={6}>
+      <Grid container spacing={2} sx={{ mb: 3 }}>
+        <Grid size={{ xs: 12, sm: 6 }}>
           <TextField
             fullWidth
             label="Nombre"
             value={form.name}
             onChange={handleNameChange}
             InputProps={{ readOnly }}
+            sx={finanzaFormFieldSx}
           />
         </Grid>
-        <Grid item xs={12} sm={6}>
+        <Grid size={{ xs: 12, sm: 6 }}>
           <DecimalTextField
             label="A cuenta"
             value={form.onAccount}
@@ -224,56 +465,115 @@ export const FinanzaFormFields: React.FC<FinanzaFormFieldsProps> = ({
         </Grid>
       </Grid>
 
-      {renderItemsSection('Items de venta', 'sellItems')}
-      {renderItemsSection('Items de gasto', 'expenseItems')}
+      {ITEMS_SECTIONS.map(renderItemsSection)}
 
-      <Grid container spacing={3}>
-        <Grid item xs={12} sm={4}>
-          <DecimalTextField
-            label="Descuento"
-            value={form.discount}
-            onChange={handleDiscountChange}
-            readOnly={readOnly}
-            helperText="Se resta del total de ventas"
-          />
+      <Box sx={finanzaSummaryCardSx}>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 2.5 }}>
+          <Box
+            sx={{
+              width: 36,
+              height: 36,
+              borderRadius: '50%',
+              bgcolor: FINANZA_FORM_COLORS.sellSectionBg,
+              color: 'primary.main',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <SummarizeOutlinedIcon />
+          </Box>
+          <Typography variant="h6" fontWeight={700}>
+            Resumen
+          </Typography>
+        </Box>
+
+        {!readOnly && (
+          <Box sx={{ mb: 2.5, maxWidth: 280 }}>
+            <DecimalTextField
+              label="Descuento"
+              value={form.discount}
+              onChange={handleDiscountChange}
+              helperText="Se resta del total de ventas"
+            />
+          </Box>
+        )}
+
+        <Grid container spacing={2} sx={{ mb: 2 }}>
+          <Grid size={{ xs: 6 }}>
+            <Typography variant="body2" color="text.secondary" gutterBottom>
+              Total venta
+            </Typography>
+            <Typography
+              variant="h6"
+              fontWeight={700}
+              sx={{ color: FINANZA_FORM_COLORS.profitGreen }}
+            >
+              {formatFinanzaCurrency(totalVenta)}
+            </Typography>
+          </Grid>
+          <Grid size={{ xs: 6 }}>
+            <Typography variant="body2" color="text.secondary" gutterBottom>
+              Total gasto
+            </Typography>
+            <Typography variant="h6" fontWeight={700} color="primary.main">
+              {formatFinanzaCurrency(gastoTotal)}
+            </Typography>
+          </Grid>
+          {readOnly && parseDecimal(form.discount) > 0 && (
+            <Grid size={{ xs: 6 }}>
+              <Typography variant="body2" color="text.secondary" gutterBottom>
+                Descuento
+              </Typography>
+              <Typography variant="h6" fontWeight={700}>
+                {formatFinanzaCurrency(parseDecimal(form.discount))}
+              </Typography>
+            </Grid>
+          )}
+          <Grid size={{ xs: 6 }}>
+            <Typography variant="body2" color="text.secondary" gutterBottom>
+              Costo final
+            </Typography>
+            <Typography variant="h6" fontWeight={700}>
+              {formatFinanzaCurrency(costoFinal)}
+            </Typography>
+          </Grid>
+          <Grid size={{ xs: 6 }}>
+            <Typography variant="body2" color="text.secondary" gutterBottom>
+              Saldo
+            </Typography>
+            <Typography variant="h6" fontWeight={700}>
+              {formatFinanzaCurrency(saldo)}
+            </Typography>
+          </Grid>
         </Grid>
-        <Grid item xs={12} sm={4}>
-          <TextField
-            fullWidth
-            label="Costo final"
-            value={costoFinal.toFixed(2)}
-            InputProps={{ readOnly: true }}
-            helperText="Ventas - descuento"
-          />
-        </Grid>
-        <Grid item xs={12} sm={4}>
-          <TextField
-            fullWidth
-            label="Saldo"
-            value={saldo.toFixed(2)}
-            InputProps={{ readOnly: true }}
-            helperText="Costo final - A cuenta"
-          />
-        </Grid>
-        <Grid item xs={12} sm={6}>
-          <TextField
-            fullWidth
-            label="Gasto total"
-            value={gastoTotal.toFixed(2)}
-            InputProps={{ readOnly: true }}
-            helperText="Suma de gastos (cantidad × costo)"
-          />
-        </Grid>
-        <Grid item xs={12} sm={6}>
-          <TextField
-            fullWidth
-            label="Ganancia"
-            value={ganancia.toFixed(2)}
-            InputProps={{ readOnly: true }}
-            helperText="Costo final - Gasto total"
-          />
-        </Grid>
-      </Grid>
+
+        <Box sx={{ textAlign: 'center', pt: 1, borderTop: 1, borderColor: 'divider' }}>
+          <Typography variant="body2" color="text.secondary" gutterBottom>
+            Ganancia
+          </Typography>
+          <Typography
+            variant="h5"
+            fontWeight={800}
+            sx={{ color: FINANZA_FORM_COLORS.profitGreen }}
+          >
+            {formatFinanzaCurrency(ganancia)}
+          </Typography>
+        </Box>
+      </Box>
+
+      {sheetState && (
+        <FinanzaLineItemSheet
+          open={true}
+          title={sheetState.title}
+          initialItem={sheetState.item}
+          onClose={() => setSheetState(null)}
+          onSave={(item) => {
+            saveLineItem(sheetState.listKey, null, item);
+            setSheetState(null);
+          }}
+        />
+      )}
     </Box>
   );
 };

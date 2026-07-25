@@ -13,8 +13,10 @@ import { updateFinanzaInFirestore } from '../../services/finanzasService';
 import { FinanzaFormFields } from './FinanzaFormFields';
 import {
   finanzaModalActionsSx,
+  finanzaModalCancelButtonSx,
   finanzaModalCloseButtonSx,
   finanzaModalContentSx,
+  finanzaModalPrimaryButtonSx,
   finanzaModalTitleSx,
 } from './finanzaModalStyles';
 import { buildFinanzaPayload, finanzaToForm, FinanzaFormData } from './finanzaFormUtils';
@@ -69,11 +71,14 @@ export const EditarFinanzaModal: React.FC<EditarFinanzaModalProps> = ({
         {form && <FinanzaFormFields form={form} onChange={setForm} />}
       </DialogContent>
       <DialogActions sx={finanzaModalActionsSx}>
-        <Button onClick={onClose}>Cancelar</Button>
+        <Button onClick={onClose} variant="outlined" sx={finanzaModalCancelButtonSx}>
+          Cancelar
+        </Button>
         <Button
           variant="contained"
           onClick={handleUpdate}
           disabled={!form?.name.trim()}
+          sx={finanzaModalPrimaryButtonSx}
         >
           Actualizar
         </Button>
