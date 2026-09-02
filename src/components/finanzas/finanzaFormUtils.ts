@@ -15,6 +15,7 @@ export interface FinanzaFormData {
   discount: string;
   sellItems: FinanzaLineItem[];
   expenseItems: FinanzaLineItem[];
+  finishedAt?: string | null;
 }
 
 export const createEmptyForm = (idOrg: number): FinanzaFormData => ({
@@ -24,6 +25,7 @@ export const createEmptyForm = (idOrg: number): FinanzaFormData => ({
   discount: '',
   sellItems: [],
   expenseItems: [],
+  finishedAt: '',
 });
 
 export const finanzaToForm = (finanza: Finanza): FinanzaFormData => ({
@@ -45,6 +47,7 @@ export const finanzaToForm = (finanza: Finanza): FinanzaFormData => ({
         cantidad: formatDecimal(item.cantidad || '1'),
       }))
     : [],
+  finishedAt: finanza.finishedAt ? finanza.finishedAt.split('T')[0] : '',
 });
 
 export interface FinanzaDates {
@@ -87,6 +90,10 @@ export const buildFinanzaPayload = (
   const costoFinal = calcCostoFinal(sellItems, discount);
   const gastoTotal = calcGastoTotal(expenseItems);
   const saldo = calcSaldo(costoFinal, onAccount);
+  const finishedAt =
+    form.finishedAt !== undefined && form.finishedAt !== null && form.finishedAt !== ''
+      ? new Date(`${form.finishedAt}T12:00:00`).toISOString()
+      : dates.finishedAt;
 
   return {
     name: form.name,
@@ -100,6 +107,6 @@ export const buildFinanzaPayload = (
     gastoTotal,
     ganancia: calcGanancia(costoFinal, gastoTotal),
     createdAt: dates.createdAt,
-    finishedAt: dates.finishedAt,
+    finishedAt,
   };
 };

@@ -49,10 +49,7 @@ export const isProjectCompletedInRange = (
 ): boolean => {
   if (!finanza.finishedAt) return false;
 
-  return (
-    isDateInRange(finanza.createdAt, startDate, endDate) &&
-    isDateInRange(finanza.finishedAt, startDate, endDate)
-  );
+  return isDateInRange(finanza.finishedAt, startDate, endDate);
 };
 
 export const isPaymentInRange = (

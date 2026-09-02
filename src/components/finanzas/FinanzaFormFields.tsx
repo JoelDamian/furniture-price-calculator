@@ -465,6 +465,23 @@ export const FinanzaFormFields: React.FC<FinanzaFormFieldsProps> = ({
         </Grid>
       </Grid>
 
+      {!readOnly && (
+        <Grid container spacing={2} sx={{ mb: 3 }}>
+          <Grid size={{ xs: 12, sm: 6 }}>
+            <TextField
+              fullWidth
+              label="Fecha de finalización"
+              type="date"
+              value={form.finishedAt ?? ''}
+              onChange={(e) => onChange({ ...form, finishedAt: e.target.value || '' })}
+              InputLabelProps={{ shrink: true }}
+              helperText="Deja vacío si el proyecto sigue activo"
+              sx={finanzaFormFieldSx}
+            />
+          </Grid>
+        </Grid>
+      )}
+
       {ITEMS_SECTIONS.map(renderItemsSection)}
 
       <Box sx={finanzaSummaryCardSx}>

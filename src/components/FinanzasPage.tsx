@@ -2,7 +2,9 @@ import React, { useState, useCallback, useEffect, useMemo, memo } from 'react';
 import {
   Box,
   Button,
+  Checkbox,
   Container,
+  FormControlLabel,
   Grid,
   IconButton,
   InputAdornment,
@@ -114,6 +116,8 @@ const FinanzaMobileCard = memo(({
         alignItems: 'center',
         justifyContent: 'space-between',
         borderRadius: 2,
+        bgcolor: !finanza.finishedAt ? '#fdf1f6' : 'background.paper',
+        borderColor: !finanza.finishedAt ? '#f4bfd2' : 'divider',
       }}
     >
       <Typography fontWeight={600} sx={{ pr: 1 }}>
@@ -255,6 +259,7 @@ const FinanzasTable: React.FC<FinanzasTableProps> = ({ idOrg, title }) => {
   const [nameSearch, setNameSearch] = useState('');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
+  const [showOnlyActive, setShowOnlyActive] = useState(false);
 
   const loadFinanzas = useCallback(async () => {
     const data = await fetchFinanzasByOrg(idOrg);
@@ -299,6 +304,7 @@ const FinanzasTable: React.FC<FinanzasTableProps> = ({ idOrg, title }) => {
     setNameSearch('');
     setStartDate('');
     setEndDate('');
+    setShowOnlyActive(false);
   }, []);
 
   const filteredFinanzas = useMemo(() => {
@@ -307,9 +313,10 @@ const FinanzasTable: React.FC<FinanzasTableProps> = ({ idOrg, title }) => {
     return finanzas.filter((finanza) => {
       const matchesName = !search || finanza.name.toLowerCase().includes(search);
       const matchesDate = isFinanzaInDateRange(finanza.createdAt, startDate, endDate);
-      return matchesName && matchesDate;
+      const matchesActive = !showOnlyActive || !finanza.finishedAt;
+      return matchesName && matchesDate && matchesActive;
     });
-  }, [finanzas, nameSearch, startDate, endDate]);
+  }, [finanzas, nameSearch, startDate, endDate, showOnlyActive]);
 
   const tableRows = useMemo(
     () =>
@@ -339,7 +346,7 @@ const FinanzasTable: React.FC<FinanzasTableProps> = ({ idOrg, title }) => {
     [filteredFinanzas, handleOpenEdit, handleViewDetail, handleFinalize]
   );
 
-  const hasFilters = Boolean(nameSearch.trim() || startDate || endDate);
+  const hasFilters = Boolean(nameSearch.trim() || startDate || endDate || showOnlyActive);
   const emptyMessage = hasFilters ? 'No se encontraron resultados' : 'No hay registros';
 
   return (
@@ -395,7 +402,17 @@ const FinanzasTable: React.FC<FinanzasTableProps> = ({ idOrg, title }) => {
         </Grid>
       </Grid>
 
-      <Box sx={{ display: 'flex', justifyContent: 'flex-end', mb: 2 }}>
+      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2, gap: 2 }}>
+        <FormControlLabel
+          control={
+            <Checkbox
+              checked={showOnlyActive}
+              onChange={(e) => setShowOnlyActive(e.target.checked)}
+              size="small"
+            />
+          }
+          label="Solo activos"
+        />
         <Button
           onClick={handleClearFilters}
           disabled={!hasFilters}
