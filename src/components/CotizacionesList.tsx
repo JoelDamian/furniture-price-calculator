@@ -39,6 +39,7 @@ import { agruparPiezasPorMaterial, agruparPiezasPorMaterialDeVariasCotizaciones 
 import { optimizarMelamina } from "../utils/optimizerMelamina";
 import { useMaterialStore } from '../store/materialStore';
 import { DuplicateCotizacionDialog } from './DuplicateCotizacionDialog';
+import { ClienteCotizacionDialog } from './ClienteCotizacionDialog';
 
 // Memoized Table Row Component
 interface CotizacionRowProps {
@@ -128,6 +129,7 @@ export const CotizacionesList: React.FC = () => {
   const [cotizacionToOptimize, setCotizacionToOptimize] = useState<Cotizacion | null>(null);
   const [materialesConBetas, setMaterialesConBetas] = useState<Record<string, boolean>>({});
   const [isMultipleOptimization, setIsMultipleOptimization] = useState(false);
+  const [openClienteCotizacion, setOpenClienteCotizacion] = useState(false);
 
   // Store selectors
   const addListItem = useCotizacionStore((state) => state.addListItem);
@@ -466,10 +468,12 @@ export const CotizacionesList: React.FC = () => {
     setOpenOptimizeModal(true);
   }, [cotizaciones, selectedRows, materialInfo]);
 
-  // Memoized check if multiple selected
-  const hasMultipleSelected = useMemo(() => 
-    selectedRows.length > 1
-  , [selectedRows.length]);
+  const handleClienteCotizacionClick = useCallback(() => {
+    setOpenClienteCotizacion(true);
+  }, []);
+
+  const hasSelectedRows = useMemo(() => selectedRows.length > 0, [selectedRows.length]);
+  const hasMultipleSelected = useMemo(() => selectedRows.length > 1, [selectedRows.length]);
 
   // Memoized rows
   const tableRows = useMemo(() => 
@@ -501,15 +505,25 @@ export const CotizacionesList: React.FC = () => {
         sx={{ mb: 3 }}
       />
 
-      {hasMultipleSelected && (
-        <Button
-          variant="contained"
-          color="secondary"
-          sx={{ mt: 2 }}
-          onClick={handleOptimizarVariasClick}
-        >
-          Generar Optimización
-        </Button>
+      {hasSelectedRows && (
+        <Box sx={{ mt: 2, display: 'flex', gap: 2, flexWrap: 'wrap' }}>
+          {hasMultipleSelected && (
+            <Button
+              variant="contained"
+              color="secondary"
+              onClick={handleOptimizarVariasClick}
+            >
+              Generar Optimización
+            </Button>
+          )}
+          <Button
+            variant="contained"
+            color="primary"
+            onClick={handleClienteCotizacionClick}
+          >
+            Cotización para cliente
+          </Button>
+        </Box>
       )}
 
       <TableContainer component={Paper}>
@@ -550,6 +564,13 @@ export const CotizacionesList: React.FC = () => {
         open={openDuplicate}
         onCancel={handleCancelDuplicate}
         onConfirm={handleConfirmDuplicate}
+      />
+
+      <ClienteCotizacionDialog
+        open={openClienteCotizacion}
+        cotizaciones={(cotizaciones ?? []).filter((cotizacion) => selectedRows.includes(cotizacion.id))}
+        cotizacionesDisponibles={cotizaciones ?? []}
+        onClose={() => setOpenClienteCotizacion(false)}
       />
 
       {/* Modal de optimización con selección de betas */}

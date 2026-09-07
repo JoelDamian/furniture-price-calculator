@@ -19,6 +19,8 @@ import { GlobalLoadingOverlay } from './components/GlobalLoadingOverlay';
 import { FinanzasPage } from './components/FinanzasPage';
 import { canAccessFinanzas } from './constants/finanzasAccess';
 import { CotizacionAiChatWidget } from './components/CotizacionAiChatWidget';
+import { CotizacionesClientePage } from './components/CotizacionesClientePage';
+import { canAccessCotizacionesCliente } from './constants/cotizacionClienteAccess';
 
 // Create theme with pink as primary color
 const theme = createTheme({
@@ -117,6 +119,11 @@ function App() {
             <Route path="/finanzas" element={
               isAuthenticated && canAccessFinanzas(userEmail)
                 ? <FinanzasPage />
+                : <Navigate to={isAuthenticated ? '/material' : '/'} />
+            } />
+            <Route path="/cotizaciones-clientes" element={
+              isAuthenticated && canAccessCotizacionesCliente(userEmail)
+                ? <CotizacionesClientePage />
                 : <Navigate to={isAuthenticated ? '/material' : '/'} />
             } />
           </Routes>

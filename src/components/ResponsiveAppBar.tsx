@@ -21,6 +21,7 @@ import { auth } from '../config/firebase';
 import { useAuthStore } from '../store/authStore';
 import { canAccessFinanzas } from '../constants/finanzasAccess';
 import { canRecoverCotizacion } from '../constants/recoverAccess';
+import { canAccessCotizacionesCliente } from '../constants/cotizacionClienteAccess';
 import { RecoverCotizacionDialog } from './RecoverCotizacionDialog';
 
 const baseNavItems = [
@@ -48,6 +49,9 @@ export const ResponsiveAppBar: React.FC = () => {
     const items = [...baseNavItems];
     if (canAccessFinanzas(userEmail)) {
       items.push({ label: 'Finanzas', path: '/finanzas' });
+    }
+    if (canAccessCotizacionesCliente(userEmail)) {
+      items.push({ label: 'Cotizaciones a Clientes', path: '/cotizaciones-clientes' });
     }
     return items;
   }, [userEmail]);
