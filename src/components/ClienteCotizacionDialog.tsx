@@ -6,7 +6,6 @@ import {
   DialogActions,
   DialogContent,
   DialogTitle,
-  Divider,
   FormControl,
   FormControlLabel,
   IconButton,
@@ -19,6 +18,11 @@ import {
 } from '@mui/material';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import AddIcon from '@mui/icons-material/Add';
+import CalculateOutlinedIcon from '@mui/icons-material/CalculateOutlined';
+import CloseIcon from '@mui/icons-material/Close';
+import DescriptionOutlinedIcon from '@mui/icons-material/DescriptionOutlined';
+import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
+import PrintOutlinedIcon from '@mui/icons-material/PrintOutlined';
 import { Cotizacion } from '../models/Interfaces';
 import { createClienteCotizacionPdf, generateClienteCotizacionPdf, ClienteCotizacionData, ClienteCotizacionItem } from '../utils/clienteCotizacionPdf';
 import { CotizacionClienteRecord, getNextNumeroCotizacion, saveCotizacionCliente, updateCotizacionCliente } from '../services/cotizacionClienteService';
@@ -200,18 +204,73 @@ export const ClienteCotizacionDialog: React.FC<ClienteCotizacionDialogProps> = (
   };
 
   return (
-    <Dialog open={open} onClose={onClose} fullScreen>
-      <DialogTitle>Cotizacion para cliente</DialogTitle>
-      <DialogContent dividers>
-        <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 1.5 }}>
-          <Typography variant="subtitle1" fontWeight={700}>
-            Items de venta
-          </Typography>
-          <Button variant="outlined" startIcon={<AddIcon />} onClick={addCustomItem} disabled={readOnly}>
-            Añadir item
-          </Button>
-        </Stack>
-        <Stack spacing={1.5} sx={{ mb: 3 }}>
+    <Dialog
+      open={open}
+      onClose={onClose}
+      fullScreen
+      PaperProps={{
+        sx: {
+          bgcolor: '#fff',
+          borderRadius: { xs: 0, sm: 2 },
+          overflow: 'hidden',
+        },
+      }}
+    >
+      <DialogTitle
+        sx={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: 1.5,
+          px: { xs: 2, sm: 3 },
+          py: 1.25,
+          bgcolor: '#ed1767',
+          backgroundImage: 'linear-gradient(110deg, #f31870 0%, #e91664 55%, #d9165d 100%)',
+          color: '#fff',
+          fontSize: { xs: '1rem', sm: '1.1rem' },
+          fontWeight: 700,
+        }}
+      >
+        <Box sx={{ width: 34, height: 34, borderRadius: '50%', bgcolor: '#fff', color: '#e91664', display: 'grid', placeItems: 'center' }}>
+          <DescriptionOutlinedIcon fontSize="small" />
+        </Box>
+        <Box component="span" sx={{ flex: 1 }}>Cotización para cliente</Box>
+        <IconButton onClick={onClose} aria-label="Cerrar" sx={{ color: '#fff', p: 0.5 }}>
+          <CloseIcon />
+        </IconButton>
+      </DialogTitle>
+      <DialogContent
+        sx={{
+          p: { xs: 1.5, sm: 2.5 },
+          bgcolor: '#fff',
+          '& .MuiOutlinedInput-root': {
+            borderRadius: 2,
+            bgcolor: '#fff',
+          },
+          '& .MuiInputLabel-root': {
+            fontSize: '0.78rem',
+          },
+          '& .MuiInputBase-input': {
+            fontSize: '0.84rem',
+          },
+        }}
+      >
+        <Box sx={{ bgcolor: '#fff4f8', borderRadius: 2.5, p: { xs: 1.5, sm: 2 }, mb: 2 }}>
+          <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: items.length ? 1.5 : 0 }}>
+            <Stack direction="row" alignItems="center" spacing={1.25}>
+              <Box sx={{ color: '#ed1767', display: 'flex' }}><DescriptionOutlinedIcon /></Box>
+              <Typography variant="subtitle1" fontWeight={700}>Items de venta</Typography>
+            </Stack>
+            <Button
+              variant="outlined"
+              startIcon={<AddIcon />}
+              onClick={addCustomItem}
+              disabled={readOnly}
+              sx={{ borderRadius: 999, borderColor: '#ed1767', color: '#ed1767', px: 1.5, py: 0.6, fontSize: '0.78rem' }}
+            >
+              Añadir item
+            </Button>
+          </Stack>
+          <Stack spacing={1.25}>
           {items.map((item, index) => (
             <Stack key={index} direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
               <TextField
@@ -254,10 +313,11 @@ export const ClienteCotizacionDialog: React.FC<ClienteCotizacionDialogProps> = (
               </IconButton>
             </Stack>
           ))}
-        </Stack>
+          </Stack>
+        </Box>
 
-        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} sx={{ mb: 3 }}>
-          <FormControl sx={{ minWidth: 280 }}>
+        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} sx={{ mb: 2 }}>
+          <FormControl fullWidth sx={{ maxWidth: { sm: 280 } }}>
             <Select
               value=""
               displayEmpty
@@ -275,35 +335,40 @@ export const ClienteCotizacionDialog: React.FC<ClienteCotizacionDialogProps> = (
           </FormControl>
           <FormControlLabel
             control={<Checkbox checked={conFactura} onChange={(event) => setConFactura(event.target.checked)} disabled={readOnly} />}
-            label="Con Factura (16%)"
+            label={<Stack direction="row" alignItems="center" spacing={0.5}><Typography fontSize="0.82rem">Con Factura (16%)</Typography><InfoOutlinedIcon sx={{ color: '#ed1767', fontSize: 15 }} /></Stack>}
           />
         </Stack>
 
-        <Divider sx={{ mb: 2 }} />
-        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} sx={{ mb: 2 }}>
+        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} sx={{ mb: 1.5 }}>
           <TextField label="Fecha" type="date" value={fecha} onChange={(event) => setFecha(event.target.value)} disabled={readOnly} InputLabelProps={{ shrink: true }} fullWidth />
           <TextField label="Descuento (Bs)" type="number" value={descuento} onChange={(event) => setDescuento(event.target.value)} disabled={readOnly} inputProps={{ min: 0, step: 0.01 }} fullWidth />
         </Stack>
-        <Stack spacing={2}>
+        <Stack spacing={1.5}>
           <TextField label="Especificaciones" value={especificaciones} onChange={(event) => setEspecificaciones(event.target.value)} disabled={readOnly} multiline minRows={3} fullWidth />
           <TextField label="Validez de la propuesta" value={validez} onChange={(event) => setValidez(event.target.value)} disabled={readOnly} fullWidth />
           <TextField label="Tiempo de entrega" value={tiempoEntrega} onChange={(event) => setTiempoEntrega(event.target.value)} disabled={readOnly} fullWidth />
         </Stack>
 
-        <Box sx={{ mt: 3, display: 'flex', justifyContent: 'flex-end', gap: 3 }}>
-          <Typography>Subtotal: <strong>{subtotal.toFixed(2)} Bs</strong></Typography>
-          <Typography color="primary" fontWeight={700}>Total final: {totalConFactura.toFixed(2)} Bs</Typography>
+        <Box sx={{ mt: 2, bgcolor: '#fff1f6', borderRadius: 2.5, px: { xs: 1.5, sm: 2 }, py: 1.5, display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}>
+          <CalculateOutlinedIcon sx={{ color: '#ed1767' }} />
+          <Typography variant="subtitle2" fontWeight={700} sx={{ mr: 'auto' }}>Resumen</Typography>
+          <Typography fontSize="0.78rem">Subtotal: <strong>{subtotal.toFixed(2)} Bs</strong></Typography>
+          <Typography color="primary" fontWeight={700} fontSize="0.78rem">Total final: {totalConFactura.toFixed(2)} Bs</Typography>
         </Box>
       </DialogContent>
-      <DialogActions>
-        <Button onClick={onClose}>{readOnly ? 'Cerrar' : 'Cancelar'}</Button>
-        <Button onClick={() => handlePreview()} disabled={!canGenerate}>
-          Previsualizar PDF
+      <DialogActions sx={{ px: { xs: 1.5, sm: 3 }, py: { xs: 1, sm: 1.5 }, borderTop: '1px solid #f1f1f1', gap: 1, flexWrap: 'wrap', alignItems: 'center' }}>
+        <Button onClick={onClose} sx={{ color: '#e91664', fontWeight: 700, mr: { sm: 'auto' }, order: { xs: 3, sm: 1 }, width: { xs: '100%', sm: 'auto' }, minWidth: { sm: 90 } }}>
+          {readOnly ? 'Cerrar' : 'Cancelar'}
         </Button>
-        <Button onClick={() => handlePreview(true)} variant="outlined" disabled={!canGenerate}>
-          Imprimir
-        </Button>
-        {!readOnly && <Button onClick={handleGenerate} variant="contained" disabled={!canGenerate || saving}>
+        <Box sx={{ display: 'flex', gap: 1, width: { xs: '100%', sm: 'auto' }, order: { xs: 2, sm: 2 } }}>
+          <Button onClick={() => handlePreview()} disabled={!canGenerate} startIcon={<DescriptionOutlinedIcon />} sx={{ border: '1px solid #e2e2e2', color: '#333', borderRadius: 2, px: { xs: 1, sm: 1.5 }, flex: 1, minWidth: { xs: 0, sm: 175 }, whiteSpace: 'nowrap' }}>
+            Previsualizar PDF
+          </Button>
+          <Button onClick={() => handlePreview(true)} variant="outlined" disabled={!canGenerate} startIcon={<PrintOutlinedIcon />} sx={{ borderColor: '#e2e2e2', color: '#333', borderRadius: 2, px: { xs: 1, sm: 1.5 }, flex: 1 }}>
+            Imprimir
+          </Button>
+        </Box>
+        {!readOnly && <Button onClick={handleGenerate} variant="contained" disabled={!canGenerate || saving} startIcon={<DescriptionOutlinedIcon />} sx={{ bgcolor: '#ed1767', borderRadius: 2, px: 2, width: { xs: '100%', sm: 'auto' }, order: { xs: 1, sm: 3 }, '&:hover': { bgcolor: '#d9165d' } }}>
           {saving ? 'Guardando...' : record ? 'Guardar y descargar' : 'Generar'}
         </Button>}
       </DialogActions>

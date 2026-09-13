@@ -16,11 +16,16 @@ import {
   TableRow,
   TextField,
   Typography,
+  Stack,
 } from '@mui/material';
 import VisibilityOutlinedIcon from '@mui/icons-material/VisibilityOutlined';
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
 import DownloadOutlinedIcon from '@mui/icons-material/DownloadOutlined';
+import AddIcon from '@mui/icons-material/Add';
+import SearchIcon from '@mui/icons-material/Search';
+import { Cotizacion } from '../models/Interfaces';
 import { CotizacionClienteListRecord, fetchCotizacionesCliente } from '../services/cotizacionClienteService';
+import { fetchCotizaciones } from '../services/cotizacionService';
 import { ClienteCotizacionDialog } from './ClienteCotizacionDialog';
 import { createClienteCotizacionPdf, ClienteCotizacionData } from '../utils/clienteCotizacionPdf';
 
@@ -37,14 +42,19 @@ const recordToPdfData = (record: CotizacionClienteListRecord): ClienteCotizacion
 
 export const CotizacionesClientePage: React.FC = () => {
   const [cotizaciones, setCotizaciones] = useState<CotizacionClienteListRecord[]>([]);
+  const [cotizacionesDisponibles, setCotizacionesDisponibles] = useState<Cotizacion[]>([]);
+  const [searchInput, setSearchInput] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
   const [activeRecord, setActiveRecord] = useState<CotizacionClienteListRecord | undefined>();
-  const [dialogMode, setDialogMode] = useState<'view' | 'edit' | null>(null);
+  const [dialogMode, setDialogMode] = useState<'create' | 'view' | 'edit' | null>(null);
 
   useEffect(() => {
-    fetchCotizacionesCliente()
-      .then(setCotizaciones)
-      .catch((error) => console.error('Error al obtener cotizaciones de clientes:', error));
+    Promise.all([fetchCotizacionesCliente(), fetchCotizaciones()])
+      .then(([clienteCotizaciones, cotizaciones]) => {
+        setCotizaciones(clienteCotizaciones);
+        setCotizacionesDisponibles(cotizaciones);
+      })
+      .catch((error) => console.error('Error al obtener cotizaciones:', error));
   }, []);
 
   const filteredCotizaciones = useMemo(() => {
@@ -67,18 +77,40 @@ export const CotizacionesClientePage: React.FC = () => {
     setActiveRecord(undefined);
   };
 
+  const handleSearch = () => {
+    setSearchTerm(searchInput);
+  };
+
   return (
     <Container sx={{ py: 4 }}>
       <Typography variant="h4" gutterBottom>
         Cotizaciones a Clientes
       </Typography>
-      <TextField
-        fullWidth
-        label="Buscar por nombre"
-        value={searchTerm}
-        onChange={(event) => setSearchTerm(event.target.value)}
-        sx={{ mb: 3 }}
-      />
+      <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} sx={{ mb: 3 }}>
+        <TextField
+          fullWidth
+          label="Buscar por nombre de cotización"
+          value={searchInput}
+          onChange={(event) => setSearchInput(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') handleSearch();
+          }}
+        />
+        <Button variant="outlined" startIcon={<SearchIcon />} onClick={handleSearch} sx={{ minWidth: 140 }}>
+          Buscar
+        </Button>
+        <Button
+          variant="contained"
+          startIcon={<AddIcon />}
+          onClick={() => {
+            setActiveRecord(undefined);
+            setDialogMode('create');
+          }}
+          sx={{ minWidth: 190 }}
+        >
+          Crear cotización
+        </Button>
+      </Stack>
       <TableContainer component={Paper}>
         <Table>
           <TableHead>
@@ -122,8 +154,8 @@ export const CotizacionesClientePage: React.FC = () => {
       </TableContainer>
       <ClienteCotizacionDialog
         open={!!dialogMode}
-        cotizaciones={[]}
-        cotizacionesDisponibles={[]}
+          cotizaciones={[]}
+        cotizacionesDisponibles={cotizacionesDisponibles}
         record={activeRecord}
         readOnly={dialogMode === 'view'}
         onSaved={reload}
