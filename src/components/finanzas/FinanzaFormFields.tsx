@@ -9,6 +9,7 @@ import {
   Typography,
 } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
+import CheckIcon from '@mui/icons-material/Check';
 import DeleteIcon from '@mui/icons-material/Delete';
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
 import ExpandLessIcon from '@mui/icons-material/ExpandLess';
@@ -388,8 +389,16 @@ export const FinanzaFormFields: React.FC<FinanzaFormFieldsProps> = ({
                           </Grid>
                           <Grid
                             size={{ xs: 12, sm: 2 }}
-                            sx={{ display: 'flex', justifyContent: { xs: 'flex-end', sm: 'center' } }}
+                            sx={{ display: 'flex', gap: 0.5, justifyContent: { xs: 'flex-end', sm: 'center' } }}
                           >
+                            <IconButton
+                              color="success"
+                              aria-label={`Terminar edición de ${item.name || 'ítem'}`}
+                              title="Terminar edición"
+                              onClick={() => setExpandedKey(null)}
+                            >
+                              <CheckIcon />
+                            </IconButton>
                             <IconButton
                               color="error"
                               onClick={() => removeLineItem(listKey, index)}

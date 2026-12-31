@@ -4,6 +4,7 @@ import {
   Dialog,
   DialogActions,
   DialogContent,
+  DialogContentText,
   DialogTitle,
   IconButton,
 } from '@mui/material';
@@ -35,12 +36,22 @@ export const EditarFinanzaModal: React.FC<EditarFinanzaModalProps> = ({
   onUpdated,
 }) => {
   const [form, setForm] = useState<FinanzaFormData | null>(null);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
 
   useEffect(() => {
+    setConfirmDiscard(false);
     if (open && finanza) {
       setForm(finanzaToForm(finanza));
     }
   }, [open, finanza]);
+
+  const requestClose = () => {
+    if (form && finanza && JSON.stringify(form) !== JSON.stringify(finanzaToForm(finanza))) {
+      setConfirmDiscard(true);
+      return;
+    }
+    onClose();
+  };
 
   const handleUpdate = useCallback(async () => {
     if (!finanza || !form) return;
@@ -55,11 +66,11 @@ export const EditarFinanzaModal: React.FC<EditarFinanzaModalProps> = ({
   }, [finanza, form, onClose, onUpdated]);
 
   return (
-    <Dialog fullScreen open={open} onClose={onClose}>
+    <Dialog fullScreen open={open} onClose={requestClose}>
       <DialogTitle sx={finanzaModalTitleSx}>
         Editar finanza
         <IconButton
-          onClick={onClose}
+          onClick={requestClose}
           sx={finanzaModalCloseButtonSx}
           aria-label="cerrar"
           size="small"
@@ -71,7 +82,7 @@ export const EditarFinanzaModal: React.FC<EditarFinanzaModalProps> = ({
         {form && <FinanzaFormFields form={form} onChange={setForm} />}
       </DialogContent>
       <DialogActions sx={finanzaModalActionsSx}>
-        <Button onClick={onClose} variant="outlined" sx={finanzaModalCancelButtonSx}>
+        <Button onClick={requestClose} variant="outlined" sx={finanzaModalCancelButtonSx}>
           Cancelar
         </Button>
         <Button
@@ -83,6 +94,24 @@ export const EditarFinanzaModal: React.FC<EditarFinanzaModalProps> = ({
           Actualizar
         </Button>
       </DialogActions>
+      <Dialog
+        open={confirmDiscard}
+        onClose={() => setConfirmDiscard(false)}
+        aria-labelledby="discard-finanza-title"
+        aria-describedby="discard-finanza-description"
+        maxWidth="xs"
+      >
+        <DialogTitle id="discard-finanza-title">¿Cerrar sin guardar?</DialogTitle>
+        <DialogContent>
+          <DialogContentText id="discard-finanza-description">
+            Perderás todos los cambios que hiciste en esta finanza.
+          </DialogContentText>
+        </DialogContent>
+        <DialogActions sx={{ flexWrap: 'wrap', gap: 1 }}>
+          <Button autoFocus onClick={() => setConfirmDiscard(false)}>Seguir editando</Button>
+          <Button color="error" variant="contained" onClick={onClose}>Cerrar sin guardar</Button>
+        </DialogActions>
+      </Dialog>
     </Dialog>
   );
 };

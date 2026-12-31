@@ -19,6 +19,7 @@
     "firebase": "^12.5.0",
     "html2canvas": "^1.4.1",
     "jspdf": "^3.0.3",
+    "jspdf-autotable": "^5.0.9",
     "maxrects-packer": "^2.7.3",
     "react": "^19.1.1",
     "react-dom": "^19.1.1",

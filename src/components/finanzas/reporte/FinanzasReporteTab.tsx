@@ -1,9 +1,13 @@
+import { alpha, useTheme } from '@mui/material/styles';
+import Layers from '@mui/icons-material/LayersOutlined';
+import People from '@mui/icons-material/PeopleOutline';
+import Chart from '@mui/icons-material/BarChart';
+import { reportView } from '../../../utils/finanzasReportView';
 import React, { useCallback, useState } from 'react';
 import {
   Alert,
   Box,
   Button,
-  Divider,
   Grid,
   Paper,
   Table,
@@ -19,9 +23,6 @@ import PictureAsPdfIcon from '@mui/icons-material/PictureAsPdf';
 import {
   buildFinanzasReport,
   FinanzasReportData,
-  formatReportCurrency,
-  formatReportDate,
-  getOrgLabel,
 } from '../../../utils/finanzasReportUtils';
 import { downloadFinanzasReportPdf } from '../../../utils/finanzasReportPdf';
 import { fetchAllFinanzas } from '../../../services/finanzasService';
@@ -50,10 +51,18 @@ export const FinanzasReporteTab: React.FC = () => {
     downloadFinanzasReportPdf(report);
   }, [report]);
 
+  const view = report && reportView(report);
+  const { primary } = useTheme().palette;
+  const tint = alpha(primary.main, 0.04);
+  const heading = { display: 'flex', alignItems: 'center', gap: 1, fontWeight: 800, bgcolor: 'primary.50', color: primary.dark, px: 2, py: 1, borderRadius: 2 };
+
   return (
-    <Box>
-      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
-        <Typography variant="h5">Reporte financiero</Typography>
+    <Box sx={{ color: 'text.primary' }}>
+      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2, flexWrap: 'wrap', gap: 1, borderBottom: '2px solid', borderColor: primary.main, pb: 2 }}>
+        <Box>
+          <Typography variant="h4" color="primary" fontWeight={800}>Reporte financiero</Typography>
+          {view && <Typography><strong>Periodo:</strong> {view.period}</Typography>}
+        </Box>
         {report && (
           <Button
             variant="contained"
@@ -111,134 +120,99 @@ export const FinanzasReporteTab: React.FC = () => {
       )}
 
       {!report && (
-        <Alert severity="info">
+        <Alert severity="info" sx={{ bgcolor: tint, color: 'text.primary', '& .MuiAlert-icon': { color: primary.main } }}>
           Selecciona un rango de fechas y genera el reporte. Se incluirán proyectos
-          iniciados y finalizados en ese periodo, y pagos a empleados cuyo periodo
-          coincida con el rango seleccionado.
+          finalizados en ese periodo y pagos a empleados cuya fecha de fin
+          esté dentro del rango, incluidos ambos extremos.
         </Alert>
       )}
 
-      {report && (
-        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-          <Paper sx={{ p: 3 }}>
-            <Typography variant="h6" gutterBottom>
-              Proyectos finalizados
-            </Typography>
-            <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-              Proyectos iniciados y terminados entre {formatReportDate(report.startDate)} y{' '}
-              {formatReportDate(report.endDate)}.
-            </Typography>
-
-            <TableContainer>
-              <Table size="small">
-                <TableHead>
-                  <TableRow>
-                    <TableCell>Proyecto</TableCell>
-                    <TableCell>Área</TableCell>
-                    <TableCell>Inicio</TableCell>
-                    <TableCell>Fin</TableCell>
-                    <TableCell align="right">Gasto total</TableCell>
-                    <TableCell align="right">Ganancia</TableCell>
-                  </TableRow>
-                </TableHead>
-                <TableBody>
-                  {report.projects.length ? (
-                    report.projects.map((project) => (
-                      <TableRow key={project.id}>
-                        <TableCell>{project.name}</TableCell>
-                        <TableCell>{getOrgLabel(project.idOrg)}</TableCell>
-                        <TableCell>{formatReportDate(project.createdAt)}</TableCell>
-                        <TableCell>{formatReportDate(project.finishedAt ?? '')}</TableCell>
-                        <TableCell align="right">
-                          Bs. {formatReportCurrency(project.gastoTotal)}
-                        </TableCell>
-                        <TableCell align="right">
-                          Bs. {formatReportCurrency(project.ganancia)}
-                        </TableCell>
-                      </TableRow>
-                    ))
-                  ) : (
-                    <TableRow>
-                      <TableCell colSpan={6} align="center">
-                        No hay proyectos en este periodo
-                      </TableCell>
-                    </TableRow>
-                  )}
-                </TableBody>
-              </Table>
-            </TableContainer>
-          </Paper>
-
-          <Paper sx={{ p: 3 }}>
-            <Typography variant="h6" gutterBottom>
-              Pagos a empleados
-            </Typography>
-            <TableContainer>
-              <Table size="small">
-                <TableHead>
-                  <TableRow>
-                    <TableCell>Empleado</TableCell>
-                    <TableCell>Período</TableCell>
-                    <TableCell>Descripción</TableCell>
-                    <TableCell align="right">Monto</TableCell>
-                  </TableRow>
-                </TableHead>
-                <TableBody>
-                  {report.employeePayments.length ? (
-                    report.employeePayments.map((item) => (
-                      <TableRow key={`${item.employeeId}-${item.payment.id}`}>
-                        <TableCell>{item.employeeName}</TableCell>
-                        <TableCell>
-                          {formatReportDate(item.payment.startDate)} -{' '}
-                          {formatReportDate(item.payment.endDate)}
-                        </TableCell>
-                        <TableCell>{item.payment.description}</TableCell>
-                        <TableCell align="right">
-                          Bs. {formatReportCurrency(item.payment.amount)}
-                        </TableCell>
-                      </TableRow>
-                    ))
-                  ) : (
-                    <TableRow>
-                      <TableCell colSpan={4} align="center">
-                        No hay pagos en este periodo
-                      </TableCell>
-                    </TableRow>
-                  )}
-                </TableBody>
-              </Table>
-            </TableContainer>
-          </Paper>
-
-          <Paper sx={{ p: 3 }}>
-            <Typography variant="h6" gutterBottom>
-              Resumen financiero
-            </Typography>
-            <Divider sx={{ mb: 2 }} />
-            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, maxWidth: 420 }}>
-              <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
-                <Typography>Gastos por proyecto</Typography>
-                <Typography>Bs. {formatReportCurrency(report.summary.totalProjectExpenses)}</Typography>
-              </Box>
-              <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
-                <Typography>Ganancia bruta de proyectos</Typography>
-                <Typography>Bs. {formatReportCurrency(report.summary.totalProjectProfit)}</Typography>
-              </Box>
-              <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
-                <Typography>Gastos en salarios</Typography>
-                <Typography>Bs. {formatReportCurrency(report.summary.totalSalaryExpenses)}</Typography>
-              </Box>
-              <Divider />
-              <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
-                <Typography variant="subtitle1" fontWeight={700}>
-                  Ganancia neta
-                </Typography>
-                <Typography variant="subtitle1" fontWeight={700}>
-                  Bs. {formatReportCurrency(report.summary.netProfit)}
-                </Typography>
-              </Box>
+      {view && report && (
+        <Box sx={{ display: 'grid', gap: 3, gridTemplateColumns: 'minmax(0, 1fr)' }}>
+          <Paper variant="outlined" sx={{ p: { xs: 1.5, sm: 3 } }}>
+            <Typography variant="h6" sx={heading}>Resumen ejecutivo</Typography>
+            <Typography sx={{ my: 2 }}>{view.intro}</Typography>
+            <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 2 }}>
+              {[Layers, People].map((Icon, i) => (
+                <Box key={i} sx={{ ...heading, justifyContent: 'center', flexWrap: 'wrap', px: 1, bgcolor: tint, border: 1, borderColor: 'primary.100', fontSize: { sm: 20 } }}>
+                  <Icon fontSize="large" />{i ? view.employees : view.jobs}
+                </Box>
+              ))}
             </Box>
+            <Grid container spacing={2} sx={{ my: 2 }}>
+              {view.metrics.map(({ label, value, profit }) => {
+                const tone = profit == null ? ['primary.50', primary.main, primary.dark]
+                  : profit < 0 ? ['#fff0ef', '#c52a20', '#a31810'] : ['#ebf6e9', '#328725', '#146018'];
+                return (
+                  <Grid key={label} size={{ xs: 12, sm: 6 }} sx={{ bgcolor: tone[0], borderRadius: 2, p: 2 }}>
+                    <Box sx={{ borderLeft: '5px solid ' + tone[1], pl: 2 }}>
+                      <Typography fontWeight={700}>{label}</Typography>
+                      <Typography variant="h5" sx={{ color: tone[2], fontWeight: 800, overflowWrap: 'anywhere' }}>{value}</Typography>
+                    </Box>
+                  </Grid>
+                );
+              })}
+            </Grid>
+            <Typography variant="h6" sx={heading}><Chart />Conclusión del periodo</Typography>
+            <Typography sx={{ mt: 1.5 }}>{view.conclusion}</Typography>
           </Paper>
+          {view.tables.map(({ title, headers, rows, empty, totals }, index) => {
+            const payments = index === 1;
+            const numeric = (i: number) => payments ? i === 2 : i >= 4;
+            let groupEnd = 0;
+            return (
+              <Box key={title}>
+                <Typography variant="h6" sx={{ ...heading, bgcolor: primary.main, color: 'white', mb: 1.5 }}>
+                  {payments ? <People /> : <Layers />}{title}
+                </Typography>
+                <TableContainer component={Paper} variant="outlined">
+                  <Table sx={{ minWidth: 680, '& .MuiTableCell-root': { border: 1, borderColor: 'divider', py: 1.5, px: 1.5, fontVariantNumeric: 'tabular-nums' } }}>
+                    <TableHead sx={{ bgcolor: 'primary.50' }}>
+                      <TableRow>
+                        {headers.map((h, i) => <TableCell key={h} align={numeric(i) ? 'right' : 'left'} sx={{ fontWeight: 700 }}>{h}</TableCell>)}
+                      </TableRow>
+                    </TableHead>
+                    <TableBody>
+                      {!rows.length && <TableRow><TableCell align="center" colSpan={headers.length}>{empty}</TableCell></TableRow>}
+                      {rows.map((row, r) => {
+                        const first = payments && r === groupEnd;
+                        if (first) {
+                          const items = report.employeePayments;
+                          while (groupEnd < items.length && items[groupEnd].employeeId === items[r].employeeId) groupEnd++;
+                        }
+                        return (
+                          <TableRow key={r} sx={{ bgcolor: r % 2 ? tint : 'white' }}>
+                            {row.map((cell, i) => {
+                              const employee = payments && i === 0;
+                              if (employee && !first) return null;
+                              const gain = !payments && i === 5;
+                              return (
+                                <TableCell key={i} rowSpan={employee ? groupEnd - r : 1} align={numeric(i) ? 'right' : 'left'}
+                                  sx={{
+                                    bgcolor: employee ? 'primary.50' : undefined,
+                                    color: gain ? (report.projects[r].ganancia < 0 ? '#b41912' : '#146018') : employee ? primary.dark : 'text.primary',
+                                    fontWeight: gain || employee || (!payments && i === 1) ? 700 : 400,
+                                    whiteSpace: numeric(i) ? 'nowrap' : 'pre-line', overflowWrap: 'break-word', maxWidth: 340,
+                                  }}>{cell}</TableCell>
+                              );
+                            })}
+                          </TableRow>
+                        );
+                      })}
+                    </TableBody>
+                    <tfoot>
+                      <TableRow sx={{ bgcolor: primary.main }}>
+                        {totals.map((value, i) => (
+                          <TableCell key={i} colSpan={i ? 1 : headers.length - totals.length + 1} align={i ? 'right' : 'left'}
+                            sx={{ color: 'white', fontWeight: 800, fontSize: 16, whiteSpace: 'nowrap' }}>{value}</TableCell>
+                        ))}
+                      </TableRow>
+                    </tfoot>
+                  </Table>
+                </TableContainer>
+              </Box>
+            );
+          })}
         </Box>
       )}
     </Box>

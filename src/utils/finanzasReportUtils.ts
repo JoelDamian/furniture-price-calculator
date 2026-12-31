@@ -56,14 +56,7 @@ export const isPaymentInRange = (
   payment: EmployeePayment,
   startDate: string,
   endDate: string
-): boolean => {
-  if (!payment.startDate || !payment.endDate || !startDate || !endDate) return false;
-
-  return (
-    payment.startDate <= endDate &&
-    payment.endDate >= startDate
-  );
-};
+): boolean => isDateInRange(payment.endDate, startDate, endDate);
 
 export const getOrgLabel = (idOrg: number): string =>
   idOrg === FINANZAS_ORG.STUDIO ? 'Studio' : 'Carpintería';
